@@ -47,7 +47,7 @@ public class DownloadTest {
     }
 
     private void fetch(String path) throws IOException {
-        Download.file(server.url(path), target, sha256, Recipe.whole(content.length), () -> true, (done, total) -> {});
+        Download.file(server.url(path), target, sha256, Recipe.whole(content.length), (done, total) -> {});
     }
 
     @Test
@@ -83,8 +83,8 @@ public class DownloadTest {
 
     @Test
     public void refusesAndDeletesADifferentFile() {
-        assertThrows(IOException.class, () -> Download.file(server.url("/apk"), target, sha256.replace(sha256.charAt(0), 'z'), Recipe.whole(content.length), () -> true, (done, total) -> {}));
-        assertThrows(IOException.class, () -> Download.file(server.url("/apk"), target, sha256, Recipe.whole(content.length - 10), () -> true, (done, total) -> {}));
+        assertThrows(IOException.class, () -> Download.file(server.url("/apk"), target, sha256.replace(sha256.charAt(0), 'z'), Recipe.whole(content.length), (done, total) -> {}));
+        assertThrows(IOException.class, () -> Download.file(server.url("/apk"), target, sha256, Recipe.whole(content.length - 10), (done, total) -> {}));
         assertFalse(target.exists());
         assertFalse(new File(target.getPath() + ".part").exists());
     }
@@ -98,18 +98,9 @@ public class DownloadTest {
     }
 
     @Test
-    public void stopsWhenWifiDrops() throws IOException {
-        server.cuts = new int[] { 100_000 };
-        int[] asked = { 0 };
-        assertThrows(IOException.class, () -> Download.file(server.url("/apk"), target, sha256, Recipe.whole(content.length), () -> asked[0]++ == 0, (done, total) -> {}));
-        assertEquals(1, server.ranges.size());
-        assertEquals(100_000, new File(target.getPath() + ".part").length()); // the rest will resume from there
-    }
-
-    @Test
     public void reportsProgress() throws IOException {
         List<Long> seen = new ArrayList<>();
-        Download.file(server.url("/apk"), target, sha256, Recipe.whole(content.length), () -> true, (done, total) -> seen.add(done));
+        Download.file(server.url("/apk"), target, sha256, Recipe.whole(content.length), (done, total) -> seen.add(done));
         assertEquals(Long.valueOf(content.length), seen.get(seen.size() - 1));
     }
 

@@ -34,6 +34,20 @@ For the 16 editions added later (PDFs in `books/`):
 | `assets17.py` | writes `public/pages/` for the 19 editions |
 | `ownpaths.py` | puts the outlines that only one page uses into that page, so that the first page loads faster |
 
+For the letters underlined at each sound and the words lit up in the long sentences, on top of the `book.json` written above (`book.json` is given as an argument, `S` is the working folder):
+
+| Script | What it does |
+|---|---|
+| `letters.py S book.json` | place of each letter, including joined and small ones; long vowels written as a small alif; sentences read again in parts (page 87); cuts between words |
+| `words.py`, `phrases.py` | time of each word in the long passages, then one zone per phrase; chapter bands and titles |
+| `point11.py` | moves point 11, read at the end of the recording of page 6, to page 7 where it is printed |
+| `fit.py`, `warp.py` | find each word in the 17 other editions, where it is moved or drawn wider |
+| `translations.py` | writes the result, only where an edition differs from the French layout |
+| `paragraphs.py` | pages of explanations in the 18 translations: finds the paragraphs and pairs each one with the Arabic one that says the same; also the names in the page headers |
+| `frontpages.py` | the same for the title page, the chart, the preface, the numbers and the contents |
+
+`tests/book.test.ts` then requires that every sound of every word underlines its letters, in all 19 editions, and that everything that is read lights up, except what an edition doesn't print.
+
 The last review compared 4,117 sounds with their transcripts, and 94.2% matched. Most of the others are single letters that Whisper hears badly.
 
 Needs `pymupdf numpy pillow opencv-python-headless faster-whisper`, plus `ffmpeg`.

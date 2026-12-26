@@ -5,7 +5,7 @@ export const ROUNDS = 10
 const MIN_ANSWERS = 4
 
 export const quizUnits = (page: Page, lang: Lang): readonly number[] =>
-  page.u.flatMap((unit, i) => (unit.q && inEdition(unit, lang) ? [i] : []))
+  page.u.flatMap((unit, i) => (unit.q && inEdition(page, i, lang) ? [i] : []))
 
 export function canQuiz(page: Page, lang: Lang): boolean {
   return new Set(quizUnits(page, lang).map((i) => page.u[i].q)).size >= MIN_ANSWERS

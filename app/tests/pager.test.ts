@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { Pager, SLIDE_MS } from '../src/pager'
 import type { PageView } from '../src/pageview'
@@ -225,4 +226,11 @@ describe('row of pages', () => {
     show(4, 1)
     expect(FakeView.made.find((view) => view.pageNumber === 4)?.retry).toHaveBeenCalledTimes(1)
   })
+})
+
+test('pages stay side by side when the menus are written from right to left', () => {
+  // with both `left` and `right` set, a browser ignores `left` in that direction: every page would sit in the middle
+  const rule = /^\.slot \{([^}]*)\}/m.exec(readFileSync('src/style.css', 'utf8'))?.[1]
+  expect(rule).toContain('left: calc(var(--at)')
+  expect(rule).toContain('right: auto')
 })

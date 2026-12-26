@@ -4,6 +4,11 @@ apply plugin: 'com.android.application'
 def appVersion = new groovy.json.JsonSlurper().parse(file('../../package.json')).version
 def versionParts = appVersion.tokenize('.')*.toInteger()
 
+// The app compares this to know whether a new version has to be installed (WebFiles.java). The manifest itself
+// can't be compared, because it contains the version number.
+def androidSettings = ['src/main/AndroidManifest.xml', 'src/github/AndroidManifest.xml', '../variables.gradle']
+        .collect { file(it).getText('UTF-8').replace('\r\n', '\n') }.join().sha256()
+
 // signing key, kept outside the repository: without it only the debug build works
 def signingFile = file(findProperty('qaidahSigning') ?: "${rootDir}/../../../qaidah-signature/signing.properties")
 def signing = new Properties()
@@ -18,6 +23,7 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode versionParts[0] * 10000 + versionParts[1] * 100 + versionParts[2]
         versionName appVersion
+        resValue 'string', 'android_settings', androidSettings
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -54,6 +60,7 @@ android {
             systemProperty 'qaidah.published', project.findProperty('qaidahPublished') ?: ''
             systemProperty 'qaidah.release', project.findProperty('qaidahRelease') ?: ''
             systemProperty 'qaidah.bytes', project.findProperty('qaidahBytes') ?: ''
+            systemProperty 'qaidah.install', project.findProperty('qaidahInstall') ?: ''
         }
     }
 }
@@ -69,6 +76,7 @@ dependencies {
     implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    githubImplementation "androidx.webkit:webkit:$androidxWebkitVersion"
     implementation project(':capacitor-android')
     testImplementation "junit:junit:$junitVersion"
     testGithubImplementation "com.android.tools.build:apksig:${com.android.Version.ANDROID_GRADLE_PLUGIN_VERSION}"

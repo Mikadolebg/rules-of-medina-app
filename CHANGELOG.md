@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.0.5
+
+- The app no longer downloads updates by itself. When it starts, it tells you if there is a new version, with its size, and you choose "Update" or "Later". The setting is now called "Tell me about new versions". If you had turned off automatic updates, it stays off.
+- Updates are simpler. When only pages, sounds or menus change, one tap downloads the new version and opens it, with nothing to install and no warning from Android. When Android does have to install something, one tap in the app is still enough, then Android asks you to confirm. The Install button no longer comes back while the install is running. This starts with the update after this one.
+- The website has a button to get the app.
+- The website stays up to date by itself. Opening it always gives the newest pages and sounds together. If you leave it open, it loads again in the same place when a new version is out, but never during a reading or a quiz.
+- The project is now called rules-of-medina-app on GitHub, and the website rules-of-medina-website.
+- With the menus in Arabic, Persian, Urdu or another language written from right to left, version 1.0.4 showed the wrong page: the one before, or a blank one. Fixed.
+- Every sound of every word now underlines the letters being read. 94 words and boxes had none, among them all the long vowels on page 93, and about 40 others had gaps.
+- The underline now works in all 19 editions. It only existed in Arabic and English.
+- Page 87: when the reader goes over the text again in parts, only the part being read lights up.
+- Point 11 of the introduction is now read on the page where it is printed: page 7 in Arabic, English, Hindi and Persian, page 6 in the other editions.
+- The pages of explanations now work in the 18 translations. Touch a paragraph to hear it in Arabic. When a page is read, the paragraph that says the same thing lights up. Before, nothing happened there.
+- Pages of explanations: long passages light up phrase by phrase, not several lines at once. The chapter bands and three titles light up in the right place.
+
+This update still installs the old way. If the Install button comes back, press it again: it is the last time.
+
 ## 1.0.4
 
 - Hold a box to listen from there to the end of the page. The box grows a little while you hold it, then the reading starts. If "Turn the page at the end" is on, it goes on with the next pages.

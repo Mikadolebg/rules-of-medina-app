@@ -70,7 +70,7 @@ describe('silences', () => {
 describe('updates in settings', () => {
   const actions = { change: () => {}, chooseAppLang: () => {}, choosePageLang: () => {} }
   const release = { version: '1.0.1', size: 141_000_000, sha256: 'a'.repeat(64), download: 141_000_000 }
-  const fake = (state: UpdateState) => ({ state, installed: '1.0.0', check: vi.fn(async () => {}), download: vi.fn(async () => {}), install: vi.fn(async () => {}) })
+  const fake = (state: UpdateState) => ({ state, installed: '1.0.0', check: vi.fn(async () => {}), update: vi.fn(async () => {}), finish: vi.fn(async () => {}) })
   const panelOf = (updates: ReturnType<typeof fake>) => updatePanel(updates as unknown as Updates, 'en')
 
   test('the section only exists in the app that can update itself', () => {
@@ -89,10 +89,12 @@ describe('updates in settings', () => {
     const cases = [
       [{ step: 'idle' }, 'Check for updates', 'check'],
       [{ step: 'current' }, 'Check for updates', 'check'],
-      [{ step: 'error', release }, 'Check for updates', 'check'],
-      [{ step: 'available', release }, 'Download (141 MB)', 'download'],
-      [{ step: 'ready', release }, 'Install', 'install'],
-      [{ step: 'forbidden', release }, 'Install', 'install'],
+      [{ step: 'error' }, 'Check for updates', 'check'],
+      [{ step: 'error', release }, 'Update (141 MB)', 'update'],
+      [{ step: 'available', release }, 'Update (141 MB)', 'update'],
+      [{ step: 'ready', release, web: false }, 'Install', 'finish'],
+      [{ step: 'ready', release, web: true }, 'Open it now', 'finish'],
+      [{ step: 'forbidden', release }, 'Continue', 'finish'],
     ] as const
     for (const [state, label, action] of cases) {
       const updates = fake(state)

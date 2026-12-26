@@ -1,4 +1,4 @@
-import type { Box, Lang, Page, Unit } from './types'
+import type { Box, Lang, Page, Span, Unit } from './types'
 
 export interface Clip {
   readonly unit: number
@@ -20,27 +20,61 @@ const OWN_LAYOUT: readonly Lang[] = ['ar', 'en', 'fr']
 export const boxesOf = (unit: Unit, lang: Lang): readonly Box[] =>
   unit.b[lang] ?? (OWN_LAYOUT.includes(lang) ? undefined : unit.b.fr) ?? []
 
+/** What is pressed and lights up as one: a unit or, in a translation, the paragraph that says the same as several units. */
+export interface Spot {
+  readonly units: readonly number[]
+  readonly boxes: readonly Box[]
+}
+
+export function spotsOf(page: Page, lang: Lang): readonly Spot[] {
+  const paragraphs = new Map<string, Spot>()
+  for (const [x, y, w, h, first, last] of page.t?.[lang] ?? []) {
+    const key = `${first}-${last}`
+    const units = paragraphs.get(key)?.units ?? Array.from({ length: last - first + 1 }, (_, i) => first + i)
+    paragraphs.set(key, { units, boxes: [...(paragraphs.get(key)?.boxes ?? []), [x, y, w, h]] })
+  }
+  const written = new Set([...paragraphs.values()].flatMap((spot) => spot.units))
+  const single = page.u
+    .map((unit, i): Spot => ({ units: [i], boxes: unit.a.length && !written.has(i) ? boxesOf(unit, lang) : [] }))
+    .filter((spot) => spot.boxes.length)
+  return [...single, ...paragraphs.values()].sort((a, b) => a.units[0] - b.units[0])
+}
+
+/** Letters read in a segment, in % of the box on screen: [start, width]. Nothing when the whole box is read. */
+export function lettersOf(unit: Unit, step: number, steps: number, lang: Lang): Span | undefined {
+  if (unit.st?.length !== steps) return undefined
+  if (lang === 'ar' || lang === 'en') return unit.st[step]
+  // like the boxes, a translation is stored only where it differs from the French layout
+  const fit = unit.fit?.[lang] ?? unit.fit?.fr
+  if (!fit) return undefined
+  if ('st' in fit) return fit.st[step]
+  const [start, width] = unit.st[step]
+  return [fit.by[0] + start * fit.by[1], width * fit.by[1]]
+}
+
 /**
- * A few words differ between editions. A box missing from the edition on screen
+ * A few words and sentences differ between editions. What is missing from the edition on screen
  * is never played, so that nobody hears something other than what is printed.
  */
-export function inEdition(unit: Unit, lang: Lang): boolean {
-  return (unit.k !== 'cell' && unit.k !== 'word') || boxesOf(unit, lang).length > 0
+export function inEdition(page: Page, index: number, lang: Lang): boolean {
+  const unit = page.u[index]
+  if (unit.k !== 'cell' && unit.k !== 'word' && unit.k !== 'text') return true
+  return boxesOf(unit, lang).length > 0 || (page.t?.[lang]?.some(([, , , , first, last]) => index >= first && index <= last) ?? false)
 }
 
 export function clipsFor(page: Page, units: readonly number[], lang: Lang): readonly Clip[] {
-  const starts = page.u.flatMap((unit) => unit.a.map(([s]) => s)).sort((a, b) => a - b)
+  const all = page.u.flatMap((unit) => unit.a).sort((a, b) => a[0] - b[0])
+  const starts = all.map(([s]) => s)
   return units
-    .filter((i) => inEdition(page.u[i], lang))
+    .filter((i) => inEdition(page, i, lang))
     .flatMap((i) =>
-      page.u[i].a.map(([s, e], step, all) => ({
-        unit: i,
-        step,
-        steps: all.length,
-        start: Math.max(0, s - LEAD),
-        end: e + TAIL,
-        order: starts.indexOf(s),
-      })),
+      page.u[i].a.map(([s, e], step, { length: steps }) => {
+        const order = starts.indexOf(s)
+        // the margins stop at the sounds before and after: two phrases can follow each other without a pause
+        const before = all[order - 1]?.[1] ?? 0
+        const after = all[order + 1]?.[0] ?? Infinity
+        return { unit: i, step, steps, start: Math.min(s, Math.max(s - LEAD, before)), end: Math.max(e, Math.min(e + TAIL, after)), order }
+      }),
     )
     .sort((a, b) => a.start - b.start)
 }
@@ -56,8 +90,8 @@ export const pageUnits = (page: Page): readonly number[] => page.u.map((_, i) =>
 export const unitsFrom = (page: Page, index: number): readonly number[] => pageUnits(page).slice(index)
 
 /** Nothing but titles before this unit: from here to the end, the whole page is heard. */
-export const opensPage = (page: Page, index: number): boolean =>
-  page.u.slice(0, index).every((unit) => !unit.a.length || unit.k === 'head' || unit.k === 'title' || unit.k === 'label')
+export const opensPage = (page: Page, index: number, lang: Lang): boolean =>
+  page.u.slice(0, index).every((unit, i) => !unit.a.length || unit.k === 'head' || unit.k === 'title' || unit.k === 'label' || !inEdition(page, i, lang))
 
 /** Next page with a recording: a few pages have none, and reading goes on after them. */
 export const nextAudible = (pages: readonly Page[], number: number): number | undefined =>

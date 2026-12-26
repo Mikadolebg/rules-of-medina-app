@@ -18,7 +18,7 @@ export interface Settings {
   readonly echo: boolean
   readonly autoTurn: boolean
   /** GitHub Android app: look for new versions at launch */
-  readonly autoUpdate: boolean
+  readonly notifyUpdates: boolean
   readonly page: number
 }
 
@@ -44,7 +44,7 @@ export const DEFAULTS: Settings = {
   silence: 1,
   echo: false,
   autoTurn: false,
-  autoUpdate: true,
+  notifyUpdates: true,
   page: 0,
 }
 
@@ -73,7 +73,8 @@ export function readSettings(raw: string | null): Settings {
       silence: within(saved.silence, SILENCE.min, SILENCE.max) ? snap(saved.silence, SILENCE.min, SILENCE.max, SILENCE.step) : DEFAULTS.silence,
       echo: saved.echo === true,
       autoTurn: saved.autoTurn === true,
-      autoUpdate: saved.autoUpdate !== false,
+      // up to 1.0.4 it was called autoUpdate: someone who turned it off is left alone
+      notifyUpdates: (saved.notifyUpdates ?? (saved as { autoUpdate?: boolean }).autoUpdate) !== false,
       page: within(saved.page, 0, LAST_PAGE) && Number.isInteger(saved.page) ? saved.page : DEFAULTS.page,
     }
   } catch {

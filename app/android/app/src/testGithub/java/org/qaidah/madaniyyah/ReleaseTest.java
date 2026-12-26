@@ -12,9 +12,14 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.security.cert.X509Certificate;
+import java.util.Collections;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.zip.CRC32;
+import java.util.zip.CheckedInputStream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -43,10 +48,13 @@ public class ReleaseTest {
         Recipe recipe = recipe(release, published, apk.length);
         File target = new File(folder.getRoot(), "new.apk");
         try (TinyServer server = new TinyServer(apk)) {
-            Download.file(server.url("/apk"), target, manifest.group(2), recipe, () -> true, (done, total) -> {});
+            Download.file(server.url("/apk"), target, manifest.group(2), recipe, (done, total) -> {});
         }
         assertArrayEquals(apk, Files.readAllBytes(target.toPath()));
         assertEquals("signed with the same key, or phones refuse it", signers(new File(published)), signers(target));
+
+        assertEquals("true".equals(System.getProperty("qaidah.install", "")), !WebFiles.sameApp(new File(published), target));
+        checkWebFiles(new File(published), target);
 
         // the script counted what changed in its own way: here too, only that is downloaded
         int usualGap = Recipe.smallGap;
@@ -55,6 +63,26 @@ public class ReleaseTest {
             assertEquals(Long.parseLong(System.getProperty("qaidah.bytes", "")), recipe(release, published, apk.length).toDownload());
         } finally {
             Recipe.smallGap = usualGap;
+        }
+    }
+
+    /** The files kept by the app, with those it already has, are the pages of the new version. */
+    private void checkWebFiles(File published, File target) throws IOException {
+        WebFiles web = new WebFiles(folder.newFolder("web"), "0.0.1", 0);
+        web.add("0.0.2", published, target);
+        web.open();
+        assertEquals("0.0.2", web.version());
+        try (ZipFile before = new ZipFile(published); ZipFile after = new ZipFile(target)) {
+            for (ZipEntry entry : Collections.list(after.entries())) {
+                if (!entry.getName().startsWith("assets/public/")) continue;
+                File changed = web.find(entry.getName().substring("assets/public".length()));
+                InputStream shown = changed != null ? new FileInputStream(changed) : before.getInputStream(before.getEntry(entry.getName()));
+                try (InputStream in = new CheckedInputStream(shown, new CRC32())) {
+                    byte[] buffer = new byte[64 * 1024];
+                    while (in.read(buffer) != -1) continue;
+                    assertEquals(entry.getName(), entry.getCrc(), ((CheckedInputStream) in).getChecksum().getValue());
+                }
+            }
         }
     }
 

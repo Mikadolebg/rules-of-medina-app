@@ -62,7 +62,7 @@ To try the build without publishing, run `npm run release -- --play`. That file 
 >
 > The book, its translations and the recordings belong to their authors and come from a-alqasim.com. The app is a volunteer project, not an official publication.
 
-**Category:** Education. **Price:** free. **Website:** https://github.com/Mikadolebg/qaidah-madaniyyah
+**Category:** Education. **Price:** free. **Website:** https://github.com/Mikadolebg/rules-of-medina-app
 
 **Images**
 
@@ -77,7 +77,7 @@ To try the build without publishing, run `npm run release -- --play`. That file 
 
 | Form | Answer |
 |---|---|
-| Privacy policy | https://github.com/Mikadolebg/qaidah-madaniyyah/blob/main/PRIVACY.md |
+| Privacy policy | https://github.com/Mikadolebg/rules-of-medina-app/blob/main/PRIVACY.md |
 | Ads | No, the app has no ads. |
 | Sign-in details | Everything is available without signing in. |
 | Data safety: does the app collect or share user data? | No. Settings and progress stay on the device, and the Google Play version sends nothing. |
@@ -88,4 +88,4 @@ To try the build without publishing, run `npm run release -- --play`. That file 
 
 Choosing children as part of the audience means following Google's [Families policies](https://support.google.com/googleplay/android-developer/answer/9893335?hl=en). The app already does: no ads, no account, no data collected, no tracking code. Adding any of these later would mean going through that page again.
 
-If Google doesn't accept the policy on GitHub because it wants a plain web page, turn on GitHub Pages for this repository. The same file is then served at `https://mikadolebg.github.io/qaidah-madaniyyah/PRIVACY`.
+If Google doesn't accept the policy on GitHub because it wants a plain web page, turn on GitHub Pages for this repository. The same file is then served at `https://mikadolebg.github.io/rules-of-medina-app/PRIVACY`.

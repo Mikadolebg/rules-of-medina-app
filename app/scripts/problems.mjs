@@ -2,12 +2,12 @@
 // of the release, and GitHub counts the downloads. Nothing else is sent.
 import { pathToFileURL } from 'node:url'
 
-const RELEASES = 'https://api.github.com/repos/Mikadolebg/qaidah-madaniyyah/releases'
+const RELEASES = 'https://api.github.com/repos/Mikadolebg/rules-of-medina-app/releases'
 
 /** Files counted, published with each version. UpdaterPlugin.java downloads them. */
 export const PROBLEMS = {
   'problem-rebuild.txt': 'The app could not rebuild this version from the installed one, so it downloaded all of it.',
-  'problem-install.txt': 'Android refused to install this version.',
+  'problem-install.txt': 'Android refused to install this version, or its pages never opened.',
 }
 
 async function github(url) {
@@ -23,7 +23,7 @@ export function report(releases) {
     const count = (name) => assets.find((asset) => asset.name === name)?.download_count
     const [rebuild, install] = Object.keys(PROBLEMS).map(count)
     if (rebuild === undefined || install === undefined) return []
-    return [`${tag}: update prepared ${count('qaidah-madaniyyah.apk.pieces') ?? 0} times, ${rebuild} rebuilds failed, ${install} installs refused`]
+    return [`${tag}: update prepared ${count('qaidah-madaniyyah.apk.pieces') ?? 0} times, ${rebuild} rebuilds failed, ${install} versions refused`]
   })
 }
 

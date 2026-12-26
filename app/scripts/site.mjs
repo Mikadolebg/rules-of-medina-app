@@ -5,9 +5,9 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 
-const REPO = 'Mikadolebg/rules-of-medina'
-const SITE = 'https://mikadolebg.github.io/rules-of-medina/'
-const SOURCE = 'https://github.com/Mikadolebg/qaidah-madaniyyah'
+const REPO = 'Mikadolebg/rules-of-medina-website'
+const SITE = 'https://mikadolebg.github.io/rules-of-medina-website/'
+const SOURCE = 'https://github.com/Mikadolebg/rules-of-medina-app'
 const GO_LIVE_MINUTES = 10
 const app = resolve(import.meta.dirname, '..')
 const dist = join(app, 'dist')
@@ -52,7 +52,7 @@ site(['add', '--all', '--force', '.'])
 // not in dist/, which is also copied into the Android app
 const extra = {
   '.nojekyll': '', // GitHub publishes the files as they are
-  'README.md': `# Qaidah Madaniyyah, the website\n\nLearn to read Arabic by tapping a letter and hearing it: **<${SITE}>**\n\nThis repository only holds the built files. The code, the Android app and the place to report a mistake are in [qaidah-madaniyyah](${SOURCE}).\n`,
+  'README.md': `# Rules of Medina, the website\n\nLearn to read Arabic by tapping a letter and hearing it: **<${SITE}>**\n\n**Looking for the Android app?** It is in [rules-of-medina-app](${SOURCE}/releases/latest), with the code and the place to report a mistake. This repository only holds the built files of the website.\n`,
 }
 for (const [name, content] of Object.entries(extra)) {
   site(['update-index', '--add', '--cacheinfo', `100644,${site(['hash-object', '-w', '--stdin'], content)},${name}`])

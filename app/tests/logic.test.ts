@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { echoPause, flowsInto } from '../src/player'
 import { answer, canQuiz, isOver, stars, startQuiz } from '../src/quiz'
-import { answerClip, boxesOf, clipsFor, nextAudible, opensPage, rowsOf, unitsFrom } from '../src/sequence'
+import { answerClip, boxesOf, clipsFor, lettersOf, nextAudible, opensPage, rowsOf, spotsOf, unitsFrom } from '../src/sequence'
 import { readingDirection, readProgress, readSettings, withHeard, withStars } from '../src/store'
 import type { Page, Unit } from '../src/types'
 
@@ -40,6 +40,35 @@ describe('playing order', () => {
     expect(clipsFor(page, [2, 3], 'ru').map((c) => c.unit)).toEqual([2])
   })
 
+  test('underlines the letters of a sound, moved or stretched as the edition draws them', () => {
+    const unit = cell('أب', 0, 0, [[1, 2], [3, 4]], { st: [[60, 10], [40, 30]], fit: { fr: { by: [5, 0.5] }, ur: { st: [[50, 12], [30, 32]] } } })
+    expect(lettersOf(unit, 1, 2, 'ar')).toEqual([40, 30])
+    expect(lettersOf(unit, 1, 2, 'en')).toEqual([40, 30])
+    expect(lettersOf(unit, 1, 2, 'fr')).toEqual([25, 15])
+    expect(lettersOf(unit, 1, 2, 'es')).toEqual([25, 15])
+    expect(lettersOf(unit, 0, 2, 'ur')).toEqual([50, 12])
+    expect(lettersOf(unit, 0, 1, 'ar')).toBeUndefined()
+    expect(lettersOf(page.u[1], 0, 2, 'ar')).toBeUndefined()
+  })
+
+  test('in a translation, a paragraph lights up for all the units it stands for', () => {
+    const text = (n: number, own: Unit['b'] = {}): Unit => ({ k: 'text', tx: '', g: 0, b: { ar: [[0, 10 * n, 50, 5]], ...own }, a: n === 3 ? [] : [[n, n + 0.5]] })
+    const written: Page = {
+      n: 14, ch: 1, sound: true,
+      u: [text(0, { fr: [[1, 1, 9, 9]] }), text(1), text(2), text(3), text(4)],
+      t: { fr: [[5, 20, 90, 10, 1, 2], [5, 30, 40, 5, 1, 2], [5, 40, 90, 10, 2, 2]] },
+    }
+    expect(spotsOf(written, 'fr')).toEqual([
+      { units: [0], boxes: [[1, 1, 9, 9]] },
+      { units: [1, 2], boxes: [[5, 20, 90, 10], [5, 30, 40, 5]] },
+      { units: [2], boxes: [[5, 40, 90, 10]] },
+    ])
+    expect(spotsOf(written, 'ar').map((spot) => spot.units)).toEqual([[0], [1], [2], [4]])
+    // a sentence the edition doesn't print is not read there
+    expect(clipsFor(written, [0, 1, 2, 3, 4], 'fr').map((clip) => clip.unit)).toEqual([0, 1, 2])
+    expect(clipsFor(written, [0, 1, 2, 3, 4], 'ar').map((clip) => clip.unit)).toEqual([0, 1, 2, 4])
+  })
+
   test('uses the last segment as the full answer', () => {
     expect(answerClip(page, 1, 'ar')?.step).toBe(1)
   })
@@ -51,7 +80,10 @@ describe('playing order', () => {
 
   test('the page counts as heard only if nothing but titles was skipped', () => {
     const titled: Page = { ...page, u: [cell('', 0, 0, [], { k: 'head' }), cell('', 0, 5, [[0.1, 0.5]], { k: 'title' }), ...page.u] }
-    expect([0, 1, 2, 3].map((index) => opensPage(titled, index))).toEqual([true, true, true, false])
+    expect([0, 1, 2, 3].map((index) => opensPage(titled, index, 'ar'))).toEqual([true, true, true, false])
+    // skipping what the edition doesn't print is not skipping anything
+    const later: Page = { ...page, u: [{ ...page.u[0], k: 'text', b: { ar: [[1, 1, 9, 9]] } }, ...page.u] }
+    expect([opensPage(later, 1, 'ar'), opensPage(later, 1, 'fr')]).toEqual([false, true])
   })
 
   test('goes on after a page without a recording, and stops at the last one', () => {
@@ -61,6 +93,13 @@ describe('playing order', () => {
 
   test('groups boxes by row', () => {
     expect(rowsOf(page, 'ar').map((r) => r.units)).toEqual([[0, 1], [2, 3]])
+  })
+
+  test('the margins never reach the sound before or after', () => {
+    const close = { ...page, u: [cell('أ', 0, 0, [[1, 2]]), cell('ب', 0, 0, [[2, 3]]), cell('ت', 0, 0, [[3.05, 4]])] }
+    const clips = clipsFor(close, [0, 1, 2], 'ar')
+    expect(clips.map(({ start, end }) => [start, end].map((x) => +x.toFixed(2)))).toEqual([[0.94, 2], [2, 3.05], [3, 4.12]])
+    expect(flowsInto(clips[0], clips[1]) && flowsInto(clips[1], clips[2])).toBe(true)
   })
 
   test('runs close segments together but skips long gaps', () => {
@@ -115,6 +154,9 @@ describe('saved data', () => {
   })
 
   test('separates the app language from the page language', () => {
+    expect(readSettings('{}').notifyUpdates).toBe(true)
+    expect(readSettings('{"autoUpdate":false}').notifyUpdates).toBe(false) // turned off in an older version
+    expect(readSettings('{"autoUpdate":false,"notifyUpdates":true}').notifyUpdates).toBe(true)
     expect(readSettings('{"ui":"fr","lang":"ar"}')).toMatchObject({ ui: 'fr', lang: 'ar' })
     expect(readSettings('{"ui":"xx","lang":"ar"}')).toMatchObject({ ui: 'ar', lang: 'ar' })
     expect(readSettings('{"ui":"tr","lang":"tr"}')).toMatchObject({ ui: 'tr', lang: 'ar' })

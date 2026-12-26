@@ -21,10 +21,6 @@ final class Download {
         void at(long done, long total);
     }
 
-    interface Network {
-        boolean allowed();
-    }
-
     /** Everything arrived, but it is not the published file. */
     static final class WrongFile extends IOException {
         WrongFile() {
@@ -63,7 +59,7 @@ final class Download {
     }
 
     /** target only appears once complete and checked; until then the file is named ".part". */
-    static void file(String url, File target, String sha256, Recipe recipe, Network network, Progress progress) throws IOException {
+    static void file(String url, File target, String sha256, Recipe recipe, Progress progress) throws IOException {
         File part = new File(target.getPath() + ".part");
         int failures = 0;
         while (part.length() < recipe.size) {
@@ -73,8 +69,6 @@ final class Download {
                 recipe.copyInto(part);
                 continue;
             }
-            // Wi-Fi may have dropped between two tries
-            if (!network.allowed()) throw new IOException("Metered network: download postponed");
             IOException problem = null;
             try {
                 receive(url, part, end, recipe, progress);

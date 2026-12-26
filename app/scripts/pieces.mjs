@@ -47,6 +47,14 @@ export function bytesToDownload(installed, apk) {
     .reduce((total, { start, end }) => total + end - start, 0)
 }
 
+/** True if this version changes more than the pages, sounds and texts: Android then has to install it. */
+export function needsInstall(installed, apk) {
+  // the manifest contains the version; build.gradle copies its other changes into the resources
+  const other = ({ name }) => !/^(assets\/public\/|META-INF\/|AndroidManifest\.xml$)/.test(name)
+  const list = (file) => packedFiles(file).filter(other).map(({ name, crc }) => `${name} ${crc}`).sort().join('\n')
+  return list(installed) !== list(apk)
+}
+
 const number = (value) => {
   const bytes = Buffer.alloc(4)
   bytes.writeUInt32BE(value)

@@ -129,3 +129,28 @@ describe('long press on a page', () => {
     vi.unstubAllGlobals()
   })
 })
+
+describe('a paragraph of a translation', () => {
+  test('is read in full when pressed, and stays lit from its first to its last unit', () => {
+    vi.stubGlobal('fetch', () => new Promise(() => {}))
+    const page: Page = {
+      n: 14, ch: 1, sound: true,
+      u: [0, 1, 2].map((i) => ({ k: 'text', tx: '', g: 0, b: { ar: [[10, 10 * i, 80, 5]] }, a: [[i, i + 0.5]] })),
+      t: { fr: [[10, 10, 80, 12, 0, 1], [10, 30, 80, 6, 2, 2]] },
+    }
+    const units = vi.fn()
+    const unit = vi.fn()
+    const view = new PageView(page, 14, 'fr', textOf('fr'), { unit, units, from: () => {}, canHold: () => true, failed: () => {} })
+    const [first, second] = view.root.querySelectorAll<HTMLElement>('.spot')
+    const lit = (index: number): boolean[] => {
+      view.highlight({ unit: index, step: 0, steps: 1, start: index, end: index + 0.5, order: index })
+      return [first, second].map((node) => node.classList.contains('on'))
+    }
+    first.dispatchEvent(click())
+    second.dispatchEvent(click())
+    expect(units).toHaveBeenCalledExactlyOnceWith([0, 1])
+    expect(unit).toHaveBeenCalledExactlyOnceWith(2)
+    expect([lit(0), lit(1), lit(2)]).toEqual([[true, false], [true, false], [false, true]])
+    vi.unstubAllGlobals()
+  })
+})

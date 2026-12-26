@@ -8,7 +8,7 @@ import { describePieces } from './pieces.mjs'
 import { checkPlayBundle } from './playbundle.mjs'
 import { PROBLEMS } from './problems.mjs'
 
-const REPO = 'Mikadolebg/qaidah-madaniyyah'
+const REPO = 'Mikadolebg/rules-of-medina-app'
 const APK_NAME = 'qaidah-madaniyyah.apk'
 const app = resolve(import.meta.dirname, '..')
 const out = join(app, 'release')

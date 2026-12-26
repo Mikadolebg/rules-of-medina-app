@@ -69,7 +69,7 @@ describe('app languages', () => {
 
 test.each(APP_LANGS.map(({ code }) => code))('%s: update messages keep their placeholders', (code) => {
   const text = read(code)
-  for (const key of ['installed', 'available', 'ready'] as const) expect(text[key].split('{version}'), key).toHaveLength(2)
-  expect(text.download.split('{size}')).toHaveLength(2)
+  for (const key of ['installed', 'available', 'ready', 'webReady'] as const) expect(text[key].split('{version}'), key).toHaveLength(2)
+  for (const key of ['update', 'getApk'] as const) expect(text[key].split('{size}')).toHaveLength(2)
   for (const value of flat(text)) expect(value.replace(/\{(version|size)\}/g, '')).not.toMatch(/[{}]/)
 })

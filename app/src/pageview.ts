@@ -1,7 +1,7 @@
 import { h, icon } from './dom'
 import { SWELL_MS, tapOrHold } from './hold'
 import { pageImage } from './pageimage'
-import { boxesOf, rowsOf, type Clip } from './sequence'
+import { boxesOf, lettersOf, rowsOf, spotsOf, type Clip } from './sequence'
 import type { Text } from './i18n'
 import type { Box, Lang, Page } from './types'
 
@@ -22,9 +22,6 @@ const PAGE_H = 680.315
 
 const place = (box: Box): string => `left:${box[0]}%;top:${box[1]}%;width:${box[2]}%;height:${box[3]}%`
 
-/** Only the Arabic and English PDFs give the position of each letter. */
-const WITH_LETTERS: readonly Lang[] = ['ar', 'en']
-
 /** A page of the book, with invisible areas placed exactly over each box. */
 export class PageView {
   readonly root: HTMLElement
@@ -40,17 +37,17 @@ export class PageView {
     this.root = h('div', { class: 'page loading', 'data-page': number }, this.image)
     this.ready = this.load()
     if (!page) return
-    page.u.forEach((unit, index) => {
-      const boxes = boxesOf(unit, lang)
-      if (!boxes.length || !unit.a.length) return
+    for (const [rank, { units, boxes }] of spotsOf(page, lang).entries()) {
+      const [first] = units
+      const unit = page.u[first]
       const nodes = boxes.map((box, k) =>
-        h('button', { class: `spot ${unit.k}`, style: place(box), type: 'button', lang: 'ar', 'aria-label': unit.tx || `${t.page} ${number}`, tabindex: k ? -1 : 0, 'data-unit': index }),
+        h('button', { class: `spot ${unit.k}`, style: place(box), type: 'button', ...(unit.tx ? { lang: 'ar', 'aria-label': unit.tx } : { 'aria-label': `${t.page} ${number} (${rank + 1})` }), tabindex: k ? -1 : 0, 'data-unit': first }),
       )
-      for (const node of nodes)
-        tapOrHold(node, { tap: () => on.unit(index), hold: () => on.from(index), swell: (big) => this.swell(boxes, nodes, big), canHold: () => on.canHold() })
-      this.spots.set(index, nodes)
+      const tap = (): void => (units.length > 1 ? on.units(units) : on.unit(first))
+      for (const node of nodes) tapOrHold(node, { tap, hold: () => on.from(first), swell: (big) => this.swell(boxes, nodes, big), canHold: () => on.canHold() })
+      for (const index of units) this.spots.set(index, [...(this.spots.get(index) ?? []), ...nodes])
       this.root.append(...nodes)
-    })
+    }
     this.addPlayButtons(page, t, on)
     this.root.append(this.letters)
   }
@@ -119,7 +116,7 @@ export class PageView {
     const unit = this.page.u[index]
     for (const target of unit.of ?? [index]) for (const node of this.spots.get(target) ?? []) node.classList.add('on', ...(echoing ? ['echo'] : []))
     const box = boxesOf(unit, this.lang)[0]
-    const range = !WITH_LETTERS.includes(this.lang) || unit.st?.length !== clip.steps ? undefined : unit.st[clip.step]
+    const range = lettersOf(unit, clip.step, clip.steps, this.lang)
     if (!box || !range) return
     this.letters.setAttribute('style', place([box[0] + (box[2] * range[0]) / 100, box[1], (box[2] * range[1]) / 100, box[3]]))
     this.letters.hidden = false

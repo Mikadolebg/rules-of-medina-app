@@ -12,5 +12,13 @@ test('reports the versions that have counters', () => {
   expect(report([
     { tag_name: 'v1.0.1', assets: assets({ 'qaidah-madaniyyah.apk.pieces': 250, 'problem-rebuild.txt': 3, 'problem-install.txt': 0 }) },
     { tag_name: 'v1.0.0', assets: assets({ 'qaidah-madaniyyah.apk': 12, 'latest.json': 4 }) },
-  ])).toEqual(['v1.0.1: update prepared 250 times, 3 rebuilds failed, 0 installs refused'])
+  ])).toEqual(['v1.0.1: update prepared 250 times, 3 rebuilds failed, 0 versions refused'])
+})
+
+test('the app looks for updates where they are published', () => {
+  const repo = /const REPO = '([^']+)'/.exec(readFileSync('scripts/release.mjs', 'utf8'))[1]
+  const plugin = readFileSync('android/app/src/github/java/org/qaidah/madaniyyah/UpdaterPlugin.java', 'utf8')
+  expect(plugin).toContain(`RELEASES = "https://github.com/${repo}/releases"`)
+  expect(readFileSync('scripts/checkupdate.mjs', 'utf8')).toContain(`https://github.com/${repo}/releases/latest/download`)
+  expect(readFileSync('android/app/build.gradle', 'utf8')).toMatch(/applicationId "org\.qaidah\.madaniyyah"\r?\n/)
 })

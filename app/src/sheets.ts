@@ -123,7 +123,7 @@ export interface SettingsActions {
   choosePageLang(): void
 }
 
-const PRIVACY_POLICY = 'https://github.com/Mikadolebg/qaidah-madaniyyah/blob/main/PRIVACY.md'
+const PRIVACY_POLICY = 'https://github.com/Mikadolebg/rules-of-medina-app/blob/main/PRIVACY.md'
 
 /** updates: only given by the Android app distributed on GitHub. */
 export function settingsForm(settings: Settings, { change, chooseAppLang, choosePageLang }: SettingsActions, updates?: HTMLElement): HTMLElement {
@@ -155,7 +155,7 @@ export function settingsForm(settings: Settings, { change, chooseAppLang, choose
       toggle(t.repeat, t.repeatHelp, settings.echo, (echo) => change({ echo })),
       toggle(t.autoTurn, t.holdHelp, settings.autoTurn, (autoTurn) => change({ autoTurn })),
     ),
-    ...(updates ? [section(t.updates, toggle(t.autoUpdate, t.autoUpdateHelp, settings.autoUpdate, (autoUpdate) => change({ autoUpdate })), updates)] : []),
+    ...(updates ? [section(t.updates, toggle(t.notifyUpdates, t.notifyHelp, settings.notifyUpdates, (notifyUpdates) => change({ notifyUpdates })), updates)] : []),
     section(t.privacy,
       h('p', { class: 'privacy' }, t.privacyText, ' ', h('a', { href: PRIVACY_POLICY, target: '_blank', rel: 'noopener' }, t.privacyLink)),
     ),

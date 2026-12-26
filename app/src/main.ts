@@ -5,6 +5,8 @@ import './style.css'
 import { h, icon, redraw } from './dom'
 import { Effects } from './effects'
 import { fetchFile } from './file'
+import { followVersions, pageVersion } from './fresh'
+import { getApp } from './getapp'
 import { APP_LANG_CODES, loadText, PAGE_LANGS, shownLang, textDirection, textOf, type AppLang } from './i18n'
 import { pageImage, piecesInUse } from './pageimage'
 import { Pager } from './pager'
@@ -15,12 +17,14 @@ import { answerClip, clipsFor, nextAudible, opensPage, pageUnits, unitsFrom, typ
 import { closeSheet, contentsList, languageList, openSheet, settingsForm } from './sheets'
 import { loadProgress, loadSettings, postponeUpdate, readingDirection, saveProgress, saveSettings, type Settings, updatePostponed, withHeard, withStars } from './store'
 import type { Book, Lang, Page } from './types'
-import { drawUpdatePanel, offerInstall, updatePanel } from './updatepanel'
+import { drawUpdatePanel, offerUpdate, updatePanel } from './updatepanel'
 import { updater, Updates } from './updates'
 
 /** time spent on a page without a recording when pages turn by themselves, slide included */
 const PASS_MS = 1100
 const NEXT_QUESTION_MS = 750
+/** without a touch for this long, nobody is in the middle of something */
+const UNTOUCHED_MS = 2000
 /** pages loaded in advance, counted in the direction the reader is going */
 const PREPARED = [1, 2, 3, -1] as const
 const TOAST_MS = 3600
@@ -45,6 +49,9 @@ class App {
   private toastTimer = 0
   private questionTimer = 0
   private passTimer = 0
+  /** sounds asked for and not received yet: with a slow connection, nothing plays for a while */
+  private loading = 0
+  private touchedAt = 0
   /** right answer given, next question not asked yet: a double tap does not count */
   private betweenQuestions = false
   /** GitHub Android app only */
@@ -76,8 +83,8 @@ class App {
     },
   })
 
-  /** settled once the first page is on screen */
-  readonly opened: Promise<unknown>
+  /** true once the first page is on screen, false if it could not be shown */
+  readonly opened: Promise<boolean>
 
   constructor(root: HTMLElement, private readonly book: Book) {
     this.numbers = [0, ...book.pages.map((p) => p.n)]
@@ -89,14 +96,15 @@ class App {
   }
 
   private async startUpdates(): Promise<void> {
-    const { version } = await NativeApp.getInfo()
-    const updates = new Updates(updater, version, () => this.drawUpdates())
+    const ok = await this.opened
+    const { version } = await updater.started({ ok }) // even after a failure: the next version may repair it
+    const updates = new Updates(updater, version, () => this.drawUpdates(), () => !!document.querySelector('.updates') && !this.player.playing && !this.quiz)
     this.updates = updates
-    if (!this.settings.autoUpdate || !(await updates.atLaunch())) return
+    if (!this.settings.notifyUpdates || !(await updates.atLaunch())) return
     // the student may have started meanwhile: do not interrupt, the settings button shows a dot
     if (this.player.playing || this.quiz || document.querySelector('dialog[open]') || updatePostponed()) return
     postponeUpdate()
-    offerInstall(updates, this.settings.ui)
+    this.live.textContent = offerUpdate(updates, this.settings.ui)
   }
 
   private drawUpdates(): void {
@@ -104,8 +112,8 @@ class App {
     const button = this.top.querySelector('[data-key="settings"]')
     button?.classList.toggle('news', !!updates?.waiting)
     button?.setAttribute('aria-label', updates?.waiting ? `${t.settings} (${t.updates})` : t.settings)
-    const panel = document.querySelector<HTMLElement>('.updates')
-    if (panel && updates) drawUpdatePanel(panel, updates, this.settings.ui)
+    // the card may be on screen behind the settings
+    if (updates) for (const panel of document.querySelectorAll<HTMLElement>('.updates')) drawUpdatePanel(panel, updates, this.settings.ui)
   }
 
   private get t() {
@@ -137,8 +145,10 @@ class App {
   }
 
   private listen(): void {
-    navigator.serviceWorker?.addEventListener('controllerchange', () => this.keepOffline())
     if (native) void NativeApp.addListener('backButton', () => this.goBack())
+    else if (navigator.serviceWorker) {
+      followVersions(navigator.serviceWorker, { version: pageVersion(), quiet: () => this.quiet, keep: () => this.keepOffline(), reload: () => location.reload() })
+    }
     addEventListener('hashchange', () => {
       const n = this.fromHash()
       if (n !== undefined && n !== this.settings.page) this.show(n, 0)
@@ -152,7 +162,17 @@ class App {
     })
     // any touch or key while passing over a page without a recording: the reader wants to stay on it
     // (click: screen readers send nothing else)
-    for (const type of ['pointerdown', 'keydown', 'click']) addEventListener(type, () => window.clearTimeout(this.passTimer), true)
+    for (const type of ['pointerdown', 'keydown', 'click']) {
+      addEventListener(type, () => {
+        this.touchedAt = Date.now()
+        this.stopPassing()
+      }, true)
+    }
+  }
+
+  /** The page may load again without anyone losing something. */
+  private get quiet(): boolean {
+    return !this.player.playing && !this.loading && !this.passTimer && !this.quiz && !this.press && !document.querySelector('dialog[open]') && Date.now() - this.touchedAt > UNTOUCHED_MS
   }
 
   /** Android back button: closes the top panel, then the quiz, then the app. */
@@ -175,7 +195,7 @@ class App {
 
   private show(number: number, direction: -1 | 0 | 1): void {
     this.request++
-    window.clearTimeout(this.passTimer)
+    this.stopPassing()
     this.incomplete = false
     this.player.stop()
     this.quiz = undefined
@@ -235,7 +255,7 @@ class App {
     const { page } = this
     if (!page) return
     this.pager.letGo()
-    const start = (): void => void this.playUnits(unitsFrom(page, index), opensPage(page, index) ? 'page' : 'rest')
+    const start = (): void => void this.playUnits(unitsFrom(page, index), opensPage(page, index, this.settings.lang) ? 'page' : 'rest')
     // a browser may refuse any sound until the first touch is over: it then starts when the finger is lifted
     const press = (this.press = { blocked: false })
     const over = ({ type }: Event): void => {
@@ -257,12 +277,15 @@ class App {
 
   private async playClips(clips: readonly Clip[], extent: Extent = 'part', plain = false): Promise<void> {
     const request = ++this.request
+    this.loading++
     try {
       await this.player.load(this.audioUrl())
     } catch (error) {
       console.error('Sound not found', error)
       this.say(this.t.soundError)
       return
+    } finally {
+      this.loading--
     }
     if (request !== this.request) return
     this.extent = extent
@@ -301,7 +324,17 @@ class App {
   private goOn(): void {
     this.turn(1)
     if (this.page?.sound) void this.playUnits(pageUnits(this.page), 'page')
-    else this.passTimer = window.setTimeout(() => document.querySelector('dialog[open]') || this.goOn(), PASS_MS)
+    else {
+      this.passTimer = window.setTimeout(() => {
+        this.passTimer = 0
+        if (!document.querySelector('dialog[open]')) this.goOn()
+      }, PASS_MS)
+    }
+  }
+
+  private stopPassing(): void {
+    window.clearTimeout(this.passTimer)
+    this.passTimer = 0
   }
 
   private beginQuiz(): void {
@@ -369,8 +402,8 @@ class App {
   private openSettings(): HTMLDialogElement {
     const change = (patch: Partial<Settings>): void => {
       this.update(patch)
-      if (patch.autoUpdate !== undefined) {
-        if (patch.autoUpdate) void this.updates?.atLaunch()
+      if (patch.notifyUpdates !== undefined) {
+        if (patch.notifyUpdates) void this.updates?.atLaunch()
         return
       }
       if (patch.direction) {
@@ -441,7 +474,10 @@ class App {
     redraw(this.top, [
       h('button', { class: 'tool', 'data-key': 'contents', type: 'button', 'aria-label': t.contents, title: t.contents, onclick: () => this.openContents() }, icon('menu')),
       h('p', {}, h('b', {}, chapter ? t.chapters[chapter.n - 1] : t.title), chapter ? h('span', {}, `${t.chapter} ${chapter.n}`) : null),
-      h('button', { class: 'tool', 'data-key': 'settings', type: 'button', 'aria-label': t.settings, title: t.settings, onclick: () => this.openSettings() }, icon('tune')),
+      h('div', { class: 'tools' },
+        native ? null : h('button', { class: 'tool', 'data-key': 'app', type: 'button', 'aria-label': t.getApp, title: t.getApp, onclick: () => openSheet(t.getApp, t.close, getApp(this.settings.ui), 'end') }, icon('download')),
+        h('button', { class: 'tool', 'data-key': 'settings', type: 'button', 'aria-label': t.settings, title: t.settings, onclick: () => this.openSettings() }, icon('tune')),
+      ),
     ])
     this.drawUpdates()
     this.stage.classList.toggle('quizzing', !!this.quiz)

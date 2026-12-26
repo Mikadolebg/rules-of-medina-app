@@ -76,7 +76,7 @@ public class RecipeTest {
     }
 
     private void fetch(Recipe recipe) throws IOException {
-        Download.file(server.url("/apk"), target, sha256, recipe, () -> true, (done, total) -> {});
+        Download.file(server.url("/apk"), target, sha256, recipe, (done, total) -> {});
     }
 
     private long received() {
@@ -145,16 +145,10 @@ public class RecipeTest {
     }
 
     @Test
-    public void copiesWithoutNetworkButNeverDownloads() {
-        assertThrows(IOException.class, () -> Download.file(server.url("/apk"), target, sha256, light(), () -> false, (done, total) -> {}));
-        assertTrue(server.ranges.isEmpty());
-    }
-
-    @Test
     public void progressCountsOnlyTheDownload() throws IOException {
         List<Long> seen = new ArrayList<>();
         Recipe recipe = light();
-        Download.file(server.url("/apk"), target, sha256, recipe, () -> true, (done, total) -> {
+        Download.file(server.url("/apk"), target, sha256, recipe, (done, total) -> {
             assertEquals(recipe.toDownload(), total);
             seen.add(done);
         });

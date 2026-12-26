@@ -3,10 +3,10 @@ import { execSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { bytesToDownload } from './pieces.mjs'
+import { bytesToDownload, needsInstall } from './pieces.mjs'
 
 // the same addresses as in the app; GitHub's API would refuse after 60 requests in an hour
-const LATEST = 'https://github.com/Mikadolebg/qaidah-madaniyyah/releases/latest/download'
+const LATEST = 'https://github.com/Mikadolebg/rules-of-medina-app/releases/latest/download'
 const APK_NAME = 'qaidah-madaniyyah.apk'
 const MB = 1_000_000
 
@@ -36,10 +36,12 @@ async function publishedApk(app) {
 /** Throws if a phone could not go from the published version to the one in this folder. */
 export async function checkUpdate(app, release) {
   const { version, path } = await publishedApk(app)
-  const size = bytesToDownload(readFileSync(path), readFileSync(join(release, APK_NAME)))
+  const [installed, apk] = [readFileSync(path), readFileSync(join(release, APK_NAME))]
+  const size = bytesToDownload(installed, apk)
+  const install = needsInstall(installed, apk)
   const gradle = process.platform === 'win32' ? '.\\gradlew.bat' : './gradlew'
-  execSync(`${gradle} -q testGithubReleaseUnitTest --rerun --tests "*ReleaseTest" "-PqaidahPublished=${path}" "-PqaidahRelease=${release}" -PqaidahBytes=${size}`, { cwd: join(app, 'android'), stdio: 'inherit' })
+  execSync(`${gradle} -q testGithubReleaseUnitTest --rerun --tests "*ReleaseTest" "-PqaidahPublished=${path}" "-PqaidahRelease=${release}" -PqaidahBytes=${size} -PqaidahInstall=${install}`, { cwd: join(app, 'android'), stdio: 'inherit' })
   const result = readFileSync(join(app, 'android/app/build/test-results/testGithubReleaseUnitTest/TEST-org.qaidah.madaniyyah.ReleaseTest.xml'), 'utf8')
   if (!result.includes('tests="1" skipped="0"')) throw new Error('ReleaseTest did not run') // it skips itself without its two APKs
-  console.log(`\nThe update from ${version} works: about ${Math.ceil(size / MB)} MB to download.`)
+  console.log(`\nThe update from ${version} works: about ${Math.ceil(size / MB)} MB to download. ${install ? 'Android has to install it, so people have to confirm.' : 'It opens after one tap, with nothing to install.'}`)
 }
