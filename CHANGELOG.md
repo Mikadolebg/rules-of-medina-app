@@ -1,5 +1,10 @@
 # Changelog
 
+## Next version
+
+- Turning the pages with a finger works much better, above all on iPhone. There, a slide was dropped as soon as the finger went a little up or down. Now a slanted slide or a small quick one turns the page too, and the page goes on at the speed of your finger.
+- With two fingers, you zoom in without the page starting to turn.
+
 ## 1.0.5
 
 - The app no longer downloads updates by itself. When it starts, it tells you if there is a new version, with its size, and you choose "Update" or "Later". The setting is now called "Tell me about new versions". If you had turned off automatic updates, it stays off.

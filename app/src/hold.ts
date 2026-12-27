@@ -51,6 +51,7 @@ export function tapOrHold(node: HTMLElement, { tap, hold, swell, canHold }: Pres
   node.addEventListener('pointerup', cancel)
   node.addEventListener('pointercancel', cancel)
   node.addEventListener('pointerleave', cancel)
+  node.addEventListener('lostpointercapture', cancel) // the page follows the finger from now on
   // the menu that phones open on a long press
   node.addEventListener('contextmenu', (event) => (timer !== undefined || held) && event.preventDefault())
   node.addEventListener('click', (event) => {

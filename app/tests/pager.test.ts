@@ -41,6 +41,15 @@ describe('row of pages', () => {
   const inRow = () => Object.fromEntries(slots().map((slot) => [slot.style.getPropertyValue('--at'), Number(slot.textContent)]))
   const active = () => slots().filter((slot) => !slot.inert).map((slot) => Number(slot.textContent))
   const track = () => stage.querySelector<HTMLElement>('.track')!
+  /** place of the page on screen in the row */
+  const at = () => Number(slots().find((slot) => !slot.inert)?.style.getPropertyValue('--at'))
+  /** Gives a width to the screen, and to the row the place it would have there: still, or `late` pixels away during a slide. */
+  const wide = (width: number, late = 0) => {
+    vi.spyOn(stage, 'getBoundingClientRect').mockReturnValue({ width } as DOMRect)
+    vi.spyOn(window, 'getComputedStyle').mockImplementation(() => ({ transform: `matrix(1, 0, 0, 1, ${-at() * (width + 24) + late}, 0)` }) as CSSStyleDeclaration)
+  }
+  /** pixels between the row and its place; the first gaps are already added up in the text */
+  const shift = () => Number(/([-+] [\d.]+)px\)\)$/.exec(track().style.transform)?.[1].replace(' ', '')) + 24 * at()
   const still = () => vi.advanceTimersByTimeAsync(1000)
   const swipe = (dx: number, { dy = 0, ms = 1000, end = 'pointerup' } = {}) => {
     stage.dispatchEvent(touch('pointerdown', 200))
@@ -65,7 +74,10 @@ describe('row of pages', () => {
       },
     })
   })
-  afterEach(() => void vi.useRealTimers())
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
 
   test('draws the neighbours on the right sides, and only the page on screen reacts', async () => {
     show(3, 0)
@@ -125,8 +137,10 @@ describe('row of pages', () => {
     show(3, 0)
     await still()
     stage.dispatchEvent(touch('pointerdown', 100))
+    stage.dispatchEvent(touch('pointermove', 112))
+    expect(track().style.transform).toContain('+ 0px') // caught without a jump
     stage.dispatchEvent(touch('pointermove', 160))
-    expect(track().style.transform).toContain('60px')
+    expect(track().style.transform).toContain('48px')
     expect(track().classList.contains('held')).toBe(true)
     stage.dispatchEvent(touch('pointerup', 160, 100, { at: 1000 }))
     expect(track().classList.contains('held')).toBe(false)
@@ -149,6 +163,103 @@ describe('row of pages', () => {
     expect(current).toBe(4)
   })
 
+  /** down at the first point, then one move per point: [x, time] */
+  const trace = (...points: readonly (readonly [number, number])[]) => {
+    const [[x0, t0], ...rest] = points
+    stage.dispatchEvent(touch('pointerdown', x0, 100, { at: t0 }))
+    for (const [x, at] of rest) stage.dispatchEvent(touch('pointermove', x, 100, { at }))
+    const [x, at] = points.at(-1)!
+    stage.dispatchEvent(touch('pointerup', x, 100, { at }))
+  }
+
+  test('only the speed of the finger at the end counts', async () => {
+    show(3, 0)
+    await still()
+    trace([100, 0], [100, 600], [115, 620], [130, 640], [145, 660]) // rests on the page, then a quick movement
+    expect(current).toBe(4)
+    await still()
+    trace([100, 0], [140, 20], [145, 40], [145, 300], [145, 600]) // quick, then stops before turning
+    expect(current).toBe(4)
+    trace([100, 0], [200, 200], [260, 300], [230, 320], [200, 340], [170, 360]) // changes their mind: comes back quickly
+    expect(current).toBe(4)
+  })
+
+  test('a slanted movement turns the page, as a thumb does', async () => {
+    show(3, 0)
+    await still()
+    swipe(100, { dy: 85 })
+    expect(current).toBe(4)
+  })
+
+  test('the slide goes on at the speed of the finger, within limits', async () => {
+    const duration = () => Number.parseInt(track().style.transitionDuration)
+    wide(376)
+    show(3, 0)
+    await still()
+    trace([100, 0], [120, 20], [140, 40]) // 1 px per ms
+    const normal = duration()
+    await still()
+    trace([100, 0], [180, 20], [260, 40]) // 4 px per ms
+    expect(duration()).toBeLessThan(normal)
+    expect(duration()).toBeGreaterThanOrEqual(160)
+    show(3, -1) // by a button
+    expect(duration()).toBe(SLIDE_MS)
+    show(7, 0)
+    await still()
+    trace([100, 0], [120, 20], [140, 40]) // last page: only a few pixels to come back
+    expect(duration()).toBe(160)
+  })
+
+  test('a page is caught exactly where it is, also on a screen whose width is not a whole number', async () => {
+    show(3, 0)
+    for (const number of [4, 5, 6]) show(number, 1)
+    for (const late of [0, -200]) {
+      wide(411.43, late)
+      stage.dispatchEvent(touch('pointerdown', 100))
+      stage.dispatchEvent(touch('pointermove', 115))
+      expect(shift()).toBeCloseTo(late, 5)
+    }
+  })
+
+  test('the pages that pass are kept until the end of a longer slide', async () => {
+    wide(376)
+    show(3, 0)
+    await still()
+    trace([100, 0], [120, 20], [140, 40])
+    await vi.advanceTimersByTimeAsync(SLIDE_MS + 10)
+    expect(slots().map((slot) => Number(slot.textContent))).toContain(2)
+    await still()
+    expect(slots()).toHaveLength(3)
+  })
+
+  test('a second finger is a zoom: the page goes back to its place', async () => {
+    show(3, 0)
+    await still()
+    stage.dispatchEvent(touch('pointerdown', 100))
+    stage.dispatchEvent(touch('pointermove', 120))
+    stage.dispatchEvent(touch('pointermove', 190))
+    stage.dispatchEvent(touch('pointerdown', 300, 100, { isPrimary: false, pointerId: 2 }))
+    expect(track().classList.contains('held')).toBe(false)
+    expect(track().style.transform).toContain('+ 0px')
+    stage.dispatchEvent(touch('pointermove', 260))
+    stage.dispatchEvent(touch('pointerup', 260))
+    expect(current).toBe(3)
+  })
+
+  test('once zoomed in, one finger moves around the page instead of turning it', async () => {
+    const viewport = Object.assign(new EventTarget(), { scale: 2 }) // kept by the browser when the page loads again
+    vi.stubGlobal('visualViewport', viewport)
+    const zoomable = document.createElement('main')
+    new Pager(zoomable, { beside: () => undefined, build: () => new FakeView(1, true) as unknown as PageView, rtl: () => true, turn: () => undefined })
+    expect(zoomable.classList.contains('zoomed')).toBe(true)
+    for (const [scale, zoomed] of [[1, false], [2, true]] as const) {
+      viewport.scale = scale
+      viewport.dispatchEvent(new Event('resize'))
+      expect(zoomable.classList.contains('zoomed')).toBe(zoomed)
+    }
+    vi.unstubAllGlobals()
+  })
+
   test.each([
     ['a vertical movement', () => swipe(60, { dy: 200 })],
     ['a zoom, or a scroll', () => swipe(200, { end: 'pointercancel' })],
@@ -165,7 +276,8 @@ describe('row of pages', () => {
     show(7, 0)
     await still()
     stage.dispatchEvent(touch('pointerdown', 100))
-    stage.dispatchEvent(touch('pointermove', 180))
+    stage.dispatchEvent(touch('pointermove', 110))
+    stage.dispatchEvent(touch('pointermove', 190))
     expect(track().style.transform).toContain('20px')
     stage.dispatchEvent(touch('pointerup', 180, 100, { at: 500 }))
     expect(current).toBe(7)
@@ -182,7 +294,8 @@ describe('row of pages', () => {
     click()
     expect(tapped).not.toHaveBeenCalled()
     stage.dispatchEvent(touch('pointerdown', 100))
-    stage.dispatchEvent(touch('pointerup', 100))
+    stage.dispatchEvent(touch('pointermove', 109)) // a finger is never perfectly still
+    stage.dispatchEvent(touch('pointerup', 109))
     click()
     expect(tapped).toHaveBeenCalledTimes(1)
   })
@@ -210,6 +323,21 @@ describe('row of pages', () => {
     expect(track().style.transform).toContain('+ 0px')
   })
 
+  test.each([
+    ['a long press', () => pager.letGo()],
+    ['the browser', () => stage.dispatchEvent(touch('pointercancel', 160))],
+  ])('a slide stopped by %s puts the page back in its place', async (_, stop) => {
+    show(3, 0)
+    await still()
+    stage.dispatchEvent(touch('pointerdown', 100))
+    stage.dispatchEvent(touch('pointermove', 112))
+    stage.dispatchEvent(touch('pointermove', 160))
+    expect(shift()).toBe(48)
+    stop()
+    expect(shift()).toBe(0)
+    expect(current).toBe(3)
+  })
+
   test('a mouse that moves with no button down never drags the page', async () => {
     show(3, 0)
     await still()
@@ -228,9 +356,22 @@ describe('row of pages', () => {
   })
 })
 
-test('pages stay side by side when the menus are written from right to left', () => {
-  // with both `left` and `right` set, a browser ignores `left` in that direction: every page would sit in the middle
-  const rule = /^\.slot \{([^}]*)\}/m.exec(readFileSync('src/style.css', 'utf8'))?.[1]
-  expect(rule).toContain('left: calc(var(--at)')
-  expect(rule).toContain('right: auto')
+const css = readFileSync('src/style.css', 'utf8')
+const rule = (selector: string) => css.split('\n').find((line) => line.startsWith(`${selector} {`)) ?? ''
+
+test('pages stay side by side whatever the direction of the menus, each one drawn on its own', () => {
+  expect(rule('.slot')).toContain('will-change: transform')
+  // a page of 393px: the next one is 24px further, and its drawing reaches the screen by one pixel
+  const [, wider] = /inset: 0 -(\d+)px/.exec(rule('.slot')) ?? []
+  const [, less] = /translateX\(calc\(var\(--at\) \* \(100% - (\d+)px\)\)\)/.exec(rule('.slot')) ?? []
+  const step = 393 + 2 * Number(wider) - Number(less)
+  expect(step).toBe(393 + 24)
+  expect(step - Number(wider)).toBe(393 - 1)
+})
+
+test('the browser leaves the movements of one finger to the page', () => {
+  // with pan-y, Safari cancels a slide as soon as the finger goes up or down by one pixel
+  expect(rule('.stage, .stage button')).toContain('touch-action: pinch-zoom;')
+  expect(rule('.stage.zoomed, .stage.zoomed button')).toContain('touch-action: manipulation;')
+  expect(css).not.toMatch(/touch-action:[^;]*pan-y/)
 })

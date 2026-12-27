@@ -33,13 +33,17 @@ button:disabled { opacity: 0.32; cursor: default; }
 
 /* The page always keeps the exact proportions of the book: 481.89 × 680.315 points. */
 /* clip: the neighbours, off screen, must not make the page wider */
-.stage { container-type: size; position: relative; overflow: clip visible; min-height: 0; touch-action: pan-y pinch-zoom; user-select: none; -webkit-user-select: none; }
+.stage { container-type: size; position: relative; overflow: clip visible; min-height: 0; user-select: none; -webkit-user-select: none; }
+/* One finger belongs to the page, two fingers to the zoom. Never pan-y: Safari would then cancel a slide as soon as the finger goes up or down by one pixel. */
+.stage, .stage button { touch-action: pinch-zoom; }
+.stage.zoomed, .stage.zoomed button { touch-action: manipulation; }
 /* a row of pages, see pager.ts */
 .track, .slot { position: absolute; inset: 0; }
 .track { will-change: transform; transition: transform 0.28s cubic-bezier(0.25, 0.8, 0.35, 1); }
 .track.held { transition: none; }
-/* right: auto, or the browser drops `left` when the menus are written from right to left, and the pages pile up */
-.slot { left: calc(var(--at) * (100% + 24px)); right: auto; width: 100%; display: grid; place-items: center; }
+/* Each page is drawn on its own. As a single wide drawing, Safari cuts the row into tiles and redraws them under the finger. */
+/* 25px wider on both sides, for a gap of 24px: the neighbours touch the screen by one pixel, or Safari would throw their drawing away. */
+.slot { inset: 0 -25px; transform: translateX(calc(var(--at) * (100% - 26px))); will-change: transform; display: grid; place-items: center; }
 .page { position: relative; isolation: isolate; transition: opacity 0.18s; width: min(100cqw, 100cqh * 481.89 / 680.315); aspect-ratio: 481.89 / 680.315; background: #fff; box-shadow: 0 1px 3px #1f3b2526, 0 10px 34px #1f3b2521; }
 .page > img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; transition: opacity 0.18s; }
 .page.waiting { opacity: 0; pointer-events: none; }

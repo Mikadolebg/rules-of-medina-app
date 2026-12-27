@@ -58,6 +58,7 @@ describe('long press', () => {
   test.each([
     ['sliding', () => pointer('pointermove', { clientX: 80 })],
     ['scrolling or zooming', () => pointer('pointercancel')],
+    ['a slide that begins', () => pointer('lostpointercapture')],
     ['lifting the finger early', () => pointer('pointerup')],
   ])('%s cancels it', (_, event) => {
     const { node, heard } = setup()
