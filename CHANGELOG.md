@@ -1,6 +1,6 @@
 # Changelog
 
-## Next version
+## 1.0.6
 
 - Every letter is now heard from its very beginning. When a browser jumps to a place in an MP3, it loses a moment of sound, and about 4 sounds in 10 had lost part of their first consonant. The recordings are now opened in a way that loses nothing, and the 5,502 sounds of the book were measured again, one by one.
 - Sentences of the explanation pages (6 to 8, 11, 14, 22, 36, 44, 52, 62, 66, 78, 82 and 90) no longer start with the end of the sentence before, and no longer stop too early.
