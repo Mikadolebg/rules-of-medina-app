@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { Player } from '../src/player'
+import { exactRecording } from '../src/recording'
 import type { Clip } from '../src/sequence'
+
+vi.mock('../src/recording', () => ({ exactRecording: vi.fn(async (mp3: Blob) => new Blob([mp3, 'exact'], { type: 'audio/wav' })) }))
 
 /** Fake player: the clock moves while playing. */
 class FakeAudio {
@@ -50,6 +53,7 @@ describe('player', () => {
 
   beforeEach(() => {
     vi.useFakeTimers()
+    vi.mocked(exactRecording).mockClear()
     vi.stubGlobal('Audio', FakeAudio)
     vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:x', revokeObjectURL: () => {} }))
     heard = []
@@ -165,5 +169,61 @@ describe('player', () => {
     await expect(player.load('b.mp3')).rejects.toThrow('file not found')
     await player.load('b.mp3')
     expect(fetching).toHaveBeenCalledTimes(4)
+  })
+
+  test('plays the uncompressed recording, because an MP3 loses the start of the letters', async () => {
+    vi.stubGlobal('fetch', async () => new Response(new Blob(['x'])))
+    const played = vi.spyOn(URL, 'createObjectURL')
+    await player.load('a.mp3')
+    expect(played.mock.calls.map(([blob]) => (blob as Blob).type)).toEqual(['audio/wav'])
+  })
+
+  test('a touch before the recording is ready still counts, and never plays anything else', async () => {
+    vi.stubGlobal('fetch', async () => new Response(new Blob(['x'])))
+    const play = vi.spyOn(FakeAudio.last, 'play').mockImplementation(() => Promise.reject(new DOMException('', 'AbortError')))
+    player.unlock('a.mp3')
+    expect(play).toHaveBeenCalledTimes(1)
+    expect(FakeAudio.last.paused).toBe(true)
+    await player.load('a.mp3')
+    player.unlock('a.mp3') // ready: starting it here would play a moment of another sound
+    expect(play).toHaveBeenCalledTimes(1)
+    player.unlock('b.mp3') // the page was just turned, its recording is not asked for yet
+    expect(play).toHaveBeenCalledTimes(2)
+    void player.load('b.mp3')
+    player.unlock('b.mp3')
+    expect(play).toHaveBeenCalledTimes(3)
+    expect(heard).toEqual([])
+    expect(ends).toEqual([])
+  })
+
+  test('a recording ready too late does not replace the one of the page opened meanwhile', async () => {
+    vi.stubGlobal('fetch', async () => new Response(new Blob(['x'])))
+    let ready = (_: Blob): void => {}
+    vi.mocked(exactRecording).mockImplementationOnce(() => new Promise((done) => (ready = done)))
+    const played = vi.spyOn(URL, 'createObjectURL')
+    const late = player.load('a.mp3')
+    await vi.waitFor(() => expect(exactRecording).toHaveBeenCalledTimes(1))
+    const next = player.load('b.mp3')
+    ready(new Blob(['old']))
+    await Promise.all([late, next])
+    expect(played).toHaveBeenCalledTimes(1)
+    expect((played.mock.calls[0][0] as Blob).size).toBeGreaterThan(3)
+  })
+
+  test('decodes one recording at a time, and only the last one when pages are turned quickly', async () => {
+    vi.stubGlobal('fetch', async (url: string) => new Response(new Blob([url])))
+    let ready = (_: Blob): void => {}
+    vi.mocked(exactRecording).mockImplementationOnce(() => new Promise((done) => (ready = done)))
+    const first = player.load('a.mp3')
+    await vi.waitFor(() => expect(exactRecording).toHaveBeenCalledTimes(1))
+    const wanted = vi.mocked(exactRecording).mock.calls[0][1]
+    expect(wanted()).toBe(true)
+    const others = ['b.mp3', 'c.mp3', 'a.mp3'].map((url) => player.load(url))
+    expect(wanted()).toBe(false)
+    await vi.advanceTimersByTimeAsync(100)
+    expect(exactRecording).toHaveBeenCalledTimes(1)
+    ready(new Blob(['old']))
+    await Promise.all([first, ...others])
+    expect(exactRecording).toHaveBeenCalledTimes(2)
   })
 })

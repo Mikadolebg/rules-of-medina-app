@@ -23,7 +23,9 @@ describe('playing order', () => {
   test('plays segments in recording order with a small margin', () => {
     const clips = clipsFor(page, [1, 0], 'ar')
     expect(clips.map((c) => [c.unit, c.step])).toEqual([[0, 0], [1, 0], [1, 1]])
-    expect(clips[0].start).toBeLessThan(1)
+    // enough for a speaker to wake up, too short to be felt as a wait
+    expect(1 - clips[0].start).toBeGreaterThanOrEqual(0.1)
+    expect(1 - clips[0].start).toBeLessThanOrEqual(0.15)
     expect(clips[0].end).toBeGreaterThan(1.5)
   })
 
@@ -98,7 +100,7 @@ describe('playing order', () => {
   test('the margins never reach the sound before or after', () => {
     const close = { ...page, u: [cell('أ', 0, 0, [[1, 2]]), cell('ب', 0, 0, [[2, 3]]), cell('ت', 0, 0, [[3.05, 4]])] }
     const clips = clipsFor(close, [0, 1, 2], 'ar')
-    expect(clips.map(({ start, end }) => [start, end].map((x) => +x.toFixed(2)))).toEqual([[0.94, 2], [2, 3.05], [3, 4.12]])
+    expect(clips.map(({ start, end }) => [start, end].map((x) => +x.toFixed(2)))).toEqual([[0.88, 2], [2, 3.05], [3, 4.12]])
     expect(flowsInto(clips[0], clips[1]) && flowsInto(clips[1], clips[2])).toBe(true)
   })
 

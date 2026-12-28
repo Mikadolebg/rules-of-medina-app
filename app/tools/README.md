@@ -46,6 +46,8 @@ For the letters underlined at each sound and the words lit up in the long senten
 | `paragraphs.py` | pages of explanations in the 18 translations: finds the paragraphs and pairs each one with the Arabic one that says the same; also the names in the page headers |
 | `frontpages.py` | the same for the title page, the chart, the preface, the numbers and the contents |
 
+Last of all, `bounds.py` moves the start and the end of each sound to its first and last vibration. The start of a letter is its consonant, so a sound that starts 50 ms late is a wrong letter. After that, `npm run sounds` must find nothing outside of the sounds.
+
 `tests/book.test.ts` then requires that every sound of every word underlines its letters, in all 19 editions, and that everything that is read lights up, except what an edition doesn't print.
 
 The last review compared 4,117 sounds with their transcripts, and 94.2% matched. Most of the others are single letters that Whisper hears badly.

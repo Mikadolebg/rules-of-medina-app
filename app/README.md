@@ -8,6 +8,7 @@ A website built with TypeScript and Vite, with no framework, packaged for Androi
     npm run build     # site to publish, in dist/
     npm run android   # updates the android/ project
     npm run apk       # debug APK, always a clean build (otherwise the file keeps gaps and grows)
+    npm run sounds    # checks that no sound of the book is cut at its start or its end; needs ffmpeg
     npm run release   # signed APK in release/, in about 2 minutes; add "-- --publish" to publish it on GitHub
     npm run site      # publishes the website
 

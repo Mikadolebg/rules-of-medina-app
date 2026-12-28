@@ -1,4 +1,5 @@
 import { fetchFile } from './file'
+import { exactRecording } from './recording'
 import type { Clip } from './sequence'
 
 export interface PlayOptions {
@@ -45,6 +46,10 @@ export class Player {
   private source = ''
   private loading: Promise<void> | undefined
   private objectUrl = ''
+  /** each recording asked for replaces the one before, even if that one arrives later */
+  private request = 0
+  private ready = false
+  private decoding: Promise<unknown> = Promise.resolve()
   private timer: number | undefined
   private run = 0
 
@@ -57,28 +62,46 @@ export class Player {
     return this.timer !== undefined
   }
 
-  /** The whole file is kept in memory, so seeking is instant and exact. */
+  /** The whole recording is kept in memory, uncompressed, so moving inside it is instant and exact. */
   load(url: string): Promise<void> {
     if (url === this.source && this.loading) return this.loading
     this.stop(false)
     this.source = url
-    const loading = this.fetchAudio(url).catch((error: unknown) => {
-      if (this.source === url) this.source = '' // allows another try
+    this.ready = false
+    const request = ++this.request
+    const wanted = (): boolean => request === this.request
+    const loading = this.fetchAudio(url, wanted).catch((error: unknown) => {
+      if (wanted()) this.source = '' // allows another try
       throw error
     })
     this.loading = loading
     return loading
   }
 
-  private async fetchAudio(url: string): Promise<void> {
+  private async fetchAudio(url: string, wanted: () => boolean): Promise<void> {
     const response = await fetchFile(url)
-    const blob = await response.blob()
-    if (url !== this.source) return // another page was opened meanwhile
-    const next = URL.createObjectURL(new Blob([blob], { type: 'audio/mpeg' }))
+    const mp3 = await response.blob()
+    // one at a time: a long recording takes 150 MB while it is decoded, and pages can be turned quickly
+    const decoded = this.decoding.then(() => (wanted() ? exactRecording(mp3, wanted) : undefined))
+    this.decoding = decoded.then(() => {}) // the queue must not keep the recording itself
+    const recording = await decoded
+    if (!recording || !wanted()) return // another page was opened meanwhile
+    const next = URL.createObjectURL(recording)
     if (this.objectUrl) URL.revokeObjectURL(this.objectUrl)
     this.objectUrl = next
     this.audio.src = next
     this.audio.load()
+    this.ready = true
+  }
+
+  /**
+   * Safari only accepts a sound started by a touch. When the recording is not ready yet, the touch would be
+   * over before it is: starting and stopping at once is enough for Safari to accept the sound that follows.
+   */
+  unlock(url: string): void {
+    if (this.ready && url === this.source) return
+    this.audio.play().catch(() => {}) // stopped at once, or nothing to play yet: it always fails
+    this.audio.pause()
   }
 
   async play(clips: readonly Clip[], options: PlayOptions): Promise<void> {

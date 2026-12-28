@@ -262,7 +262,9 @@ class App {
       removeEventListener('pointerup', over, true)
       removeEventListener('pointercancel', over, true)
       if (this.press === press) this.press = undefined
-      if (press.blocked && type === 'pointerup') start()
+      if (type !== 'pointerup') return
+      if (press.blocked) start()
+      else this.player.unlock(this.audioUrl()) // the recording may still be on its way
     }
     addEventListener('pointerup', over, true)
     addEventListener('pointercancel', over, true)
@@ -278,6 +280,7 @@ class App {
   private async playClips(clips: readonly Clip[], extent: Extent = 'part', plain = false): Promise<void> {
     const request = ++this.request
     this.loading++
+    this.player.unlock(this.audioUrl())
     try {
       await this.player.load(this.audioUrl())
     } catch (error) {

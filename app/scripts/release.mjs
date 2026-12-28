@@ -39,7 +39,7 @@ if (publish) {
 }
 
 // both are waited for: stopping at the first failure would leave the other one running
-const failed = (await Promise.allSettled([start('npm test'), start('npm run build')])).find(({ status }) => status === 'rejected')
+const failed = (await Promise.allSettled([start('npm test'), start('npm run build'), start('npm run sounds')])).find(({ status }) => status === 'rejected')
 if (failed) stop(failed.reason.message)
 run('npx cap sync android')
 // packaging again from scratch is enough: otherwise the file keeps gaps and grows. A published version starts from nothing, to be safe.

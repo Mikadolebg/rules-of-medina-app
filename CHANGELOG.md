@@ -2,6 +2,8 @@
 
 ## Next version
 
+- Every letter is now heard from its very beginning. When a browser jumps to a place in an MP3, it loses a moment of sound, and about 4 sounds in 10 had lost part of their first consonant. The recordings are now opened in a way that loses nothing, and the 5,502 sounds of the book were measured again, one by one.
+- Sentences of the explanation pages (6 to 8, 11, 14, 22, 36, 44, 52, 62, 66, 78, 82 and 90) no longer start with the end of the sentence before, and no longer stop too early.
 - Turning the pages with a finger works much better, above all on iPhone. There, a slide was dropped as soon as the finger went a little up or down. Now a slanted slide or a small quick one turns the page too, and the page goes on at the speed of your finger.
 - With two fingers, you zoom in without the page starting to turn.
 
