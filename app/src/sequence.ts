@@ -11,8 +11,8 @@ export interface Clip {
   readonly order: number
 }
 
-/** Silence played before and after a sound, in seconds: some speakers take a moment to wake up, and would miss the first consonant. */
-const LEAD = 0.12
+/** Silence played before and after a sound, in seconds. The one before is felt as a delay after each touch, so it is short. */
+const LEAD = 0.04
 const TAIL = 0.12
 
 const OWN_LAYOUT: readonly Lang[] = ['ar', 'en', 'fr']

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { echoPause, flowsInto } from '../src/player'
+import { echoPause, flowsInto, passagesOf } from '../src/passage'
 import { answer, canQuiz, isOver, stars, startQuiz } from '../src/quiz'
 import { answerClip, boxesOf, clipsFor, lettersOf, nextAudible, opensPage, rowsOf, spotsOf, unitsFrom } from '../src/sequence'
 import { readingDirection, readProgress, readSettings, withHeard, withStars } from '../src/store'
@@ -23,9 +23,9 @@ describe('playing order', () => {
   test('plays segments in recording order with a small margin', () => {
     const clips = clipsFor(page, [1, 0], 'ar')
     expect(clips.map((c) => [c.unit, c.step])).toEqual([[0, 0], [1, 0], [1, 1]])
-    // enough for a speaker to wake up, too short to be felt as a wait
-    expect(1 - clips[0].start).toBeGreaterThanOrEqual(0.1)
-    expect(1 - clips[0].start).toBeLessThanOrEqual(0.15)
+    // a complete consonant, but no wait that can be felt
+    expect(1 - clips[0].start).toBeGreaterThanOrEqual(0.03)
+    expect(1 - clips[0].start).toBeLessThanOrEqual(0.05)
     expect(clips[0].end).toBeGreaterThan(1.5)
   })
 
@@ -100,7 +100,7 @@ describe('playing order', () => {
   test('the margins never reach the sound before or after', () => {
     const close = { ...page, u: [cell('أ', 0, 0, [[1, 2]]), cell('ب', 0, 0, [[2, 3]]), cell('ت', 0, 0, [[3.05, 4]])] }
     const clips = clipsFor(close, [0, 1, 2], 'ar')
-    expect(clips.map(({ start, end }) => [start, end].map((x) => +x.toFixed(2)))).toEqual([[0.88, 2], [2, 3.05], [3, 4.12]])
+    expect(clips.map(({ start, end }) => [start, end].map((x) => +x.toFixed(2)))).toEqual([[0.96, 2], [2, 3.05], [3.01, 4.12]])
     expect(flowsInto(clips[0], clips[1]) && flowsInto(clips[1], clips[2])).toBe(true)
   })
 
@@ -109,6 +109,27 @@ describe('playing order', () => {
     expect(flowsInto(a, b)).toBe(true)
     expect(flowsInto(a, { ...b, start: 30 })).toBe(false)
     expect(flowsInto(a, { ...b, order: 5 })).toBe(false)
+  })
+
+  test('a page read as recorded is one passage, cut only where the reading jumps', () => {
+    const clips = clipsFor(page, [0, 1, 3], 'ar')
+    const passages = passagesOf(clips, { echo: false, rate: 1, times: 1, silence: 1 })
+    expect(passages.map(({ from, to, clips: { length }, pause }) => [from, to, length, pause])).toEqual([
+      [clips[0].start, clips[2].end, 3, 0],
+      [clips[3].start, clips[3].end, 1, 0],
+    ])
+  })
+
+  test('other pauses or speeds separate the sounds, but never two sounds that touch', () => {
+    const close = { ...page, u: [cell('أ', 0, 0, [[1, 2]]), cell('ب', 0, 0, [[2, 3]]), cell('ت', 0, 0, [[4, 5]])] }
+    const clips = clipsFor(close, [0, 1, 2], 'ar')
+    const gap = clips[2].start - clips[1].end
+    for (const [rate, silence] of [[1, 2], [0.5, 1], [2, 0]]) {
+      const passages = passagesOf(clips, { echo: false, rate, times: 1, silence })
+      expect(passages.map((p) => p.clips.length)).toEqual([2, 1])
+      expect(passages[0].pause).toBeCloseTo((gap * silence) / rate)
+      expect(passages[1].pause).toBe(0)
+    }
   })
 
   test('gives the student more time when the reading is slow', () => {

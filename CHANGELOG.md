@@ -1,5 +1,10 @@
 # Changelog
 
+## Next version
+
+- The sound starts as soon as you touch a letter. On an iPhone it took about a second, each time. The recording of the page is now ready in memory and the audio stays awake between two touches.
+- At slow and fast speeds, only the vowels and the silences change. Each consonant is said once, as sharp as in the recording.
+
 ## 1.0.6
 
 - Every letter is now heard from its very beginning. When a browser jumps to a place in an MP3, it loses a moment of sound, and about 4 sounds in 10 had lost part of their first consonant. The recordings are now opened in a way that loses nothing, and the 5,502 sounds of the book were measured again, one by one.
